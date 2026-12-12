@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WinBot Mic</title><body style="font-family:sans-serif;text-align:center;padding:32px">
+<button id="b" style="font-size:20px;padding:16px 28px">🎤 Bicara</button><p id="s">Contoh: 25 ribu kopi senja via BCA</p>
+<script>
+// Ganti dengan asal halaman Apps Script Anda bila ingin lebih ketat
+var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+b.onclick = function () {
+  if (!SR) return s.textContent = 'Browser ini tidak mendukung. Pakai Chrome.';
+  var r = new SR(); r.lang = 'id-ID';
+  r.onresult = function (e) {
+    var t = e.results[0][0].transcript; s.textContent = t;
+    if (window.opener) { window.opener.postMessage({ wlVoice: t }, '*'); setTimeout(close, 800); }
+  };
+  r.onerror = function (e) { s.textContent = 'Gagal: ' + e.error; };
+  r.start(); s.textContent = 'Mendengarkan…';
+};
+</script>
