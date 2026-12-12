@@ -1,17 +1,21 @@
 <!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>WinBot Mic</title><body style="font-family:sans-serif;text-align:center;padding:32px">
-<button id="b" style="font-size:20px;padding:16px 28px">🎤 Bicara</button><p id="s">Contoh: 25 ribu kopi senja via BCA</p>
+<title>WinBot Mic</title>
+<body style="font:13px sans-serif;text-align:center;margin:10px">
+<button id="b" style="font-size:14px;padding:8px 16px;border:0;border-radius:99px;background:#059669;color:#fff">🎤 Bicara</button>
+<p id="s" style="margin:8px 0">Siap</p>
 <script>
-// Ganti dengan asal halaman Apps Script Anda bila ingin lebih ketat
 var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-b.onclick = function () {
-  if (!SR) return s.textContent = 'Browser ini tidak mendukung. Pakai Chrome.';
+function mulai() {
+  if (!SR) return s.textContent = 'Browser ini tidak mendukung.';
   var r = new SR(); r.lang = 'id-ID';
+  r.onstart = function () { s.textContent = 'Mendengarkan…'; };
   r.onresult = function (e) {
     var t = e.results[0][0].transcript; s.textContent = t;
-    if (window.opener) { window.opener.postMessage({ wlVoice: t }, '*'); setTimeout(close, 800); }
+    if (window.opener) { window.opener.postMessage({ wlVoice: t }, '*'); setTimeout(close, 500); }
   };
-  r.onerror = function (e) { s.textContent = 'Gagal: ' + e.error; };
-  r.start(); s.textContent = 'Mendengarkan…';
-};
+  r.onerror = function () { s.textContent = 'Belum terdengar, ketuk Bicara'; };
+  try { r.start(); } catch (e) {}
+}
+b.onclick = mulai;
+mulai();
 </script>
