@@ -1,21 +1,152 @@
-<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>WinBot Mic</title>
-<body style="font:13px sans-serif;text-align:center;margin:10px">
-<button id="b" style="font-size:14px;padding:8px 16px;border:0;border-radius:99px;background:#059669;color:#fff">🎤 Bicara</button>
-<p id="s" style="margin:8px 0">Siap</p>
-<script>
-var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-function mulai() {
-  if (!SR) return s.textContent = 'Browser ini tidak mendukung.';
-  var r = new SR(); r.lang = 'id-ID';
-  r.onstart = function () { s.textContent = 'Mendengarkan…'; };
-  r.onresult = function (e) {
-    var t = e.results[0][0].transcript; s.textContent = t;
-    if (window.opener) { window.opener.postMessage({ wlVoice: t }, '*'); setTimeout(close, 500); }
-  };
-  r.onerror = function () { s.textContent = 'Belum terdengar, ketuk Bicara'; };
-  try { r.start(); } catch (e) {}
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WinBot Record</title>
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0; min-height:100vh; padding:18px;
+  display:grid; place-items:center;
+  font-family:Arial,sans-serif; color:#18324b;
+  background:linear-gradient(145deg,#edf4ff,#f7f9fc 58%,#eaf1fb);
 }
-b.onclick = mulai;
-mulai();
+.record-card{
+  width:min(100%,390px); background:#fff; border:1px solid #e2eaf4;
+  border-radius:24px; padding:25px 22px 21px;
+  box-shadow:0 16px 45px rgba(35,75,125,.12);
+  text-align:center;
+}
+.topline{display:flex;align-items:center;justify-content:space-between;margin-bottom:24px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:15px}
+.logo{
+  width:36px;height:36px;border-radius:12px;background:#e9f1ff;
+  display:grid;place-items:center;color:#2458b9;font-size:19px
+}
+.pill{font-size:10px;letter-spacing:.7px;font-weight:700;color:#168260;background:#e8f7f0;padding:7px 10px;border-radius:30px}
+.mic-wrap{
+  width:112px;height:112px;margin:0 auto 17px;border-radius:50%;
+  background:radial-gradient(circle,#e8f1ff 0 55%,#f4f8ff 56% 100%);
+  display:grid;place-items:center;position:relative
+}
+.mic{
+  width:70px;height:70px;border-radius:50%;background:#2459c7;color:#fff;
+  display:grid;place-items:center;font-size:30px;
+  box-shadow:0 8px 20px rgba(36,89,199,.25)
+}
+.mic-wrap.listening:after{
+  content:"";position:absolute;inset:0;border:2px solid #4e86e8;border-radius:50%;
+  animation:pulse 1.4s ease-out infinite
+}
+@keyframes pulse{0%{transform:scale(.85);opacity:.8}100%{transform:scale(1.25);opacity:0}}
+h1{font-size:21px;margin:0 0 8px}
+.desc{font-size:13px;line-height:1.55;color:#8291a5;margin:0 auto 22px;max-width:285px}
+.result{
+  min-height:76px;padding:14px 15px;text-align:left;border:1px solid #e3eaf2;
+  background:#f8fafd;border-radius:14px;font-size:14px;line-height:1.55;color:#344c65;
+  overflow-wrap:anywhere;margin-bottom:14px
+}
+.result.empty{color:#a0adbc}
+.status{font-size:12px;color:#72849a;margin:0 0 17px;display:flex;align-items:center;justify-content:center;gap:7px}
+.dot{width:7px;height:7px;border-radius:50%;background:#9aaabd}
+.status.live .dot{background:#16a477;box-shadow:0 0 0 4px #e1f5ed}
+button{
+  width:100%;border:0;border-radius:13px;padding:14px 16px;
+  background:#2459c7;color:#fff;font-size:14px;font-weight:700;cursor:pointer;
+  box-shadow:0 7px 16px rgba(36,89,199,.18)
+}
+button:disabled{opacity:.55;cursor:not-allowed}
+button.stop{background:#d94c55;box-shadow:0 7px 16px rgba(217,76,85,.16)}
+.hint{font-size:10px;color:#a0acba;margin:15px 0 0}
+</style>
+</head>
+<body>
+<main class="record-card">
+  <div class="topline">
+    <div class="brand"><span class="logo">✦</span><span>WinBot <span style="color:#7790ad">AI</span></span></div>
+    <span class="pill">VOICE RECORD</span>
+  </div>
+
+  <div class="mic-wrap" id="micWrap"><div class="mic">🎙</div></div>
+  <h1>Record Suara</h1>
+  <p class="desc">Ketuk tombol di bawah, lalu ucapkan transaksi atau pesan Anda.</p>
+
+  <div class="result empty" id="result">Hasil suara akan muncul di sini…</div>
+  <p class="status" id="status"><span class="dot"></span><span id="statusText">Siap merekam</span></p>
+
+  <button id="b">🎤 Mulai Bicara</button>
+  <p class="hint">WinLedger · Smart Voice Input</p>
+</main>
+
+<script>
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const button = document.getElementById('b');
+const status = document.getElementById('status');
+const statusText = document.getElementById('statusText');
+const result = document.getElementById('result');
+const micWrap = document.getElementById('micWrap');
+let recognition = null;
+let listening = false;
+
+function setStatus(text, live=false) {
+  statusText.textContent = text;
+  status.classList.toggle('live', live);
+  micWrap.classList.toggle('listening', live);
+}
+
+function mulai() {
+  if (!SR) {
+    setStatus('Browser ini tidak mendukung pengenalan suara.');
+    return;
+  }
+  recognition = new SR();
+  recognition.lang = 'id-ID';
+  recognition.continuous = false;
+  recognition.interimResults = true;
+
+  recognition.onstart = () => {
+    listening = true;
+    button.textContent = '■ Berhenti';
+    button.classList.add('stop');
+    setStatus('Mendengarkan…', true);
+  };
+
+  recognition.onresult = (e) => {
+    let transcript = '';
+    for (let i = 0; i < e.results.length; i++) {
+      transcript += e.results[i][0].transcript;
+    }
+    result.textContent = transcript || 'Mendengarkan…';
+    result.classList.toggle('empty', !transcript);
+    if (e.results[e.results.length - 1].isFinal && transcript.trim()) {
+      if (window.opener) {
+        window.opener.postMessage({ wlVoice: transcript.trim() }, '*');
+        setStatus('Teks dikirim ke WinBot');
+        setTimeout(() => window.close(), 500);
+      } else {
+        setStatus('Selesai — teks sudah dikenali');
+      }
+    }
+  };
+
+  recognition.onerror = () => setStatus('Belum terdengar, ketuk Mulai Bicara');
+  recognition.onend = () => {
+    listening = false;
+    button.textContent = '🎙️ Mulai Bicara';
+    button.classList.remove('stop');
+    micWrap.classList.remove('listening');
+    status.classList.remove('live');
+  };
+
+  try { recognition.start(); }
+  catch (e) { setStatus('Tidak dapat memulai mikrofon. Coba lagi.'); }
+}
+
+button.addEventListener('click', () => {
+  if (listening && recognition) recognition.stop();
+  else mulai();
+});
 </script>
+</body>
+</html>
